@@ -35,7 +35,7 @@
 - **Backend:** Node.js, Express, TypeScript (estrito, zero `any`), `mysql2/promise` (SQL explícito, sem ORM), `bcrypt` e `jsonwebtoken`.
 - **Autenticação JWT Stateless (`RNF02`):** Header `Authorization: Bearer <token>`. Payload assinado contém `{ id, role, sector }`.
 - **Healthcheck (`RNF05`):** `GET /api/health` executa `SELECT 1` no pool MySQL e retorna `200 OK` (ou `503 Service Unavailable` se o banco estiver inacessível).
-- **Seed Inicial Idempotente (`RNF05`):** `npm run seed` executa o DDL de `docs/database.md` (`CREATE TABLE IF NOT EXISTS`) e cria o usuário `ADMIN` padrão (via variáveis de ambiente `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`) apenas se ainda não existir.
+- **Seed Inicial Idempotente (`RNF05`):** `npm run seed` executa o DDL de `docs/database.md` (`CREATE TABLE IF NOT EXISTS`) e cria o usuário `ADMIN` padrão (via variáveis de ambiente `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`) apenas se ainda não existir.
 
 ---
 
