@@ -2,9 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { DashboardPage } from './pages/DashboardPage';
 import { KanbanPage } from './pages/KanbanPage';
 import { LoginPage } from './pages/LoginPage';
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
 import { OrdersTablePage } from './pages/OrdersTablePage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { UsersPage } from './pages/UsersPage';
@@ -21,15 +21,7 @@ export function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Dashboard"
-                      description="Visão geral operacional e indicadores de produção."
-                    />
-                  }
-                />
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/kanban" element={<KanbanPage />} />
                 <Route path="/orders" element={<OrdersTablePage />} />
 
