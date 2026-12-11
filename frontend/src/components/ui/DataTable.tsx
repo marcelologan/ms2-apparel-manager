@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { KeyboardEvent, ReactNode } from 'react';
 import { AlertTriangle, Inbox, RotateCw } from 'lucide-react';
 import { Button } from './Button';
 
@@ -17,6 +17,7 @@ export interface DataTableProps<T> {
   rowKey: (row: T) => string | number;
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
+  onRowClick?: (row: T) => void;
   isLoading?: boolean;
   loadingRows?: number;
   error?: string | null;
@@ -38,6 +39,7 @@ export function DataTable<T>({
   rowKey,
   actions,
   actionsHeader = 'Ações',
+  onRowClick,
   isLoading = false,
   loadingRows = 5,
   error = null,
@@ -159,26 +161,53 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody className="divide-y divide-subtle">
-            {data.map((row) => (
-              <tr
-                key={rowKey(row)}
-                className="transition-colors hover:bg-elevated/45"
-              >
-                {columns.map((column) => (
-                  <td
-                    key={column.key}
-                    className={`px-4 py-3.5 text-ink-primary ${
-                      ALIGN_CLASSES[column.align ?? 'left']
-                    } ${column.cellClassName ?? ''}`}
-                  >
-                    {column.render(row)}
-                  </td>
-                ))}
-                {actions && (
-                  <td className="px-4 py-3.5 text-right">{actions(row)}</td>
-                )}
-              </tr>
-            ))}
+            {data.map((row) => {
+              const handleRowKeyDown = (
+                event: KeyboardEvent<HTMLTableRowElement>,
+              ) => {
+                if (!onRowClick || event.target !== event.currentTarget) {
+                  return;
+                }
+
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onRowClick(row);
+                }
+              };
+
+              return (
+                <tr
+                  key={rowKey(row)}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={onRowClick ? handleRowKeyDown : undefined}
+                  className={`transition-colors ${
+                    onRowClick
+                      ? 'cursor-pointer hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/60'
+                      : 'hover:bg-elevated/45'
+                  }`}
+                >
+                  {columns.map((column) => (
+                    <td
+                      key={column.key}
+                      className={`px-4 py-3.5 text-ink-primary ${
+                        ALIGN_CLASSES[column.align ?? 'left']
+                      } ${column.cellClassName ?? ''}`}
+                    >
+                      {column.render(row)}
+                    </td>
+                  ))}
+                  {actions && (
+                    <td
+                      className="px-4 py-3.5 text-right"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {actions(row)}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

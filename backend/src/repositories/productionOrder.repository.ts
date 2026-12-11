@@ -2,9 +2,11 @@ import { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { pool } from '../database/pool';
 import { ListOrdersQueryDto } from '../dtos/order.dto';
 import {
+  OrderNote,
   OrderStatus,
   ProductionOrder,
   ProductionOrderItem,
+  StageHistoryEntry,
 } from '../types/order';
 
 interface ProductionOrderRow extends RowDataPacket {
@@ -41,6 +43,28 @@ interface ProductionOrderItemRow extends RowDataPacket {
 
 interface MaxSequenceRow extends RowDataPacket {
   max_seq: number | string | null;
+}
+
+interface StageHistoryRow extends RowDataPacket {
+  id: number;
+  order_id: number;
+  from_status: OrderStatus | null;
+  to_status: OrderStatus;
+  is_rework: number | boolean;
+  reason: string | null;
+  changed_by: number;
+  changed_by_name: string;
+  created_at: Date | string;
+}
+
+interface OrderNoteRow extends RowDataPacket {
+  id: number;
+  order_id: number;
+  stage_at_time: OrderStatus;
+  content: string;
+  created_by: number;
+  created_by_name: string;
+  created_at: Date | string;
 }
 
 export interface CreateProductionOrderRecord {
@@ -136,6 +160,32 @@ function mapRowToProductionOrderItem(
     color: row.color,
     size: row.size,
     quantity: Number(row.quantity),
+  };
+}
+
+function mapRowToStageHistoryEntry(row: StageHistoryRow): StageHistoryEntry {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    fromStatus: row.from_status ?? null,
+    toStatus: row.to_status,
+    isRework: Boolean(row.is_rework),
+    reason: row.reason ?? null,
+    changedBy: row.changed_by,
+    changedByName: row.changed_by_name,
+    createdAt: toIsoString(row.created_at),
+  };
+}
+
+function mapRowToOrderNote(row: OrderNoteRow): OrderNote {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    stageAtTime: row.stage_at_time,
+    content: row.content,
+    createdBy: row.created_by,
+    createdByName: row.created_by_name,
+    createdAt: toIsoString(row.created_at),
   };
 }
 
@@ -271,6 +321,103 @@ export const productionOrderRepository = {
     );
 
     return rows.map(mapRowToProductionOrderItem);
+  },
+
+  async findStageHistoryByOrderId(
+    orderId: number,
+    connection?: PoolConnection,
+  ): Promise<StageHistoryEntry[]> {
+    const executor = getExecutor(connection);
+    const [rows] = await executor.query<StageHistoryRow[]>(
+      `SELECT
+         h.id,
+         h.order_id,
+         h.from_status,
+         h.to_status,
+         h.is_rework,
+         h.reason,
+         h.changed_by,
+         u.name AS changed_by_name,
+         h.created_at
+       FROM production_order_stage_history h
+       INNER JOIN users u ON u.id = h.changed_by
+       WHERE h.order_id = ?
+       ORDER BY h.created_at ASC, h.id ASC`,
+      [orderId],
+    );
+
+    return rows.map(mapRowToStageHistoryEntry);
+  },
+
+  async findNotesByOrderId(
+    orderId: number,
+    connection?: PoolConnection,
+  ): Promise<OrderNote[]> {
+    const executor = getExecutor(connection);
+    const [rows] = await executor.query<OrderNoteRow[]>(
+      `SELECT
+         n.id,
+         n.order_id,
+         n.stage_at_time,
+         n.content,
+         n.created_by,
+         u.name AS created_by_name,
+         n.created_at
+       FROM production_order_notes n
+       INNER JOIN users u ON u.id = n.created_by
+       WHERE n.order_id = ?
+       ORDER BY n.created_at ASC, n.id ASC`,
+      [orderId],
+    );
+
+    return rows.map(mapRowToOrderNote);
+  },
+
+  async findNoteById(
+    noteId: number,
+    connection?: PoolConnection,
+  ): Promise<OrderNote | null> {
+    const executor = getExecutor(connection);
+    const [rows] = await executor.query<OrderNoteRow[]>(
+      `SELECT
+         n.id,
+         n.order_id,
+         n.stage_at_time,
+         n.content,
+         n.created_by,
+         u.name AS created_by_name,
+         n.created_at
+       FROM production_order_notes n
+       INNER JOIN users u ON u.id = n.created_by
+       WHERE n.id = ?
+       LIMIT 1`,
+      [noteId],
+    );
+
+    const row = rows[0];
+    return row ? mapRowToOrderNote(row) : null;
+  },
+
+  async createOrderNote(
+    data: {
+      orderId: number;
+      stageAtTime: OrderStatus;
+      content: string;
+      createdBy: number;
+    },
+    connection: PoolConnection,
+  ): Promise<number> {
+    const [result] = await connection.query<ResultSetHeader>(
+      `INSERT INTO production_order_notes (
+        order_id,
+        stage_at_time,
+        content,
+        created_by
+      ) VALUES (?, ?, ?, ?)`,
+      [data.orderId, data.stageAtTime, data.content, data.createdBy],
+    );
+
+    return result.insertId;
   },
 
   async getNextOrderSequenceForYear(
@@ -420,5 +567,32 @@ export const productionOrderRepository = {
        WHERE id = ?`,
       [data.status, data.orderId],
     );
+  },
+
+  async cancelOrder(
+    data: { orderId: number; reason: string },
+    connection: PoolConnection,
+  ): Promise<void> {
+    await connection.query<ResultSetHeader>(
+      `UPDATE production_orders
+       SET
+         status = 'CANCELADA',
+         cancel_reason = ?
+       WHERE id = ?`,
+      [data.reason, data.orderId],
+    );
+  },
+
+  async deleteById(
+    orderId: number,
+    connection: PoolConnection,
+  ): Promise<boolean> {
+    const [result] = await connection.query<ResultSetHeader>(
+      `DELETE FROM production_orders
+       WHERE id = ?`,
+      [orderId],
+    );
+
+    return result.affectedRows > 0;
   },
 };

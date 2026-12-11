@@ -4,6 +4,8 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 export { DataTable } from './DataTable';
 export type { DataTableColumn, DataTableProps } from './DataTable';
+export { Drawer } from './Drawer';
+export type { DrawerProps, DrawerSize } from './Drawer';
 export { Input } from './Input';
 export type { InputProps } from './Input';
 export { Modal } from './Modal';

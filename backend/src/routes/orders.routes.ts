@@ -12,6 +12,13 @@ ordersRoutes.get(
   productionOrderController.list,
 );
 
+ordersRoutes.get(
+  '/orders/:id',
+  ensureAuthenticated,
+  ensureRole('ADMIN', 'PCP', 'SUPERVISOR'),
+  productionOrderController.getById,
+);
+
 ordersRoutes.post(
   '/orders',
   ensureAuthenticated,
@@ -24,6 +31,27 @@ ordersRoutes.patch(
   ensureAuthenticated,
   ensureRole('ADMIN', 'PCP', 'SUPERVISOR'),
   productionOrderController.transitionStage,
+);
+
+ordersRoutes.post(
+  '/orders/:id/notes',
+  ensureAuthenticated,
+  ensureRole('ADMIN', 'PCP', 'SUPERVISOR'),
+  productionOrderController.addNote,
+);
+
+ordersRoutes.post(
+  '/orders/:id/cancel',
+  ensureAuthenticated,
+  ensureRole('ADMIN', 'PCP'),
+  productionOrderController.cancel,
+);
+
+ordersRoutes.delete(
+  '/orders/:id',
+  ensureAuthenticated,
+  ensureRole('ADMIN', 'PCP'),
+  productionOrderController.remove,
 );
 
 export { ordersRoutes };

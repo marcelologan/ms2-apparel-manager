@@ -22,7 +22,15 @@ export const TERMINAL_ORDER_STATUSES: readonly OrderStatus[] = [
   'CANCELADA',
 ];
 
+export const PRODUCTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
+  'CORTE',
+  'COSTURA',
+  'ACABAMENTO',
+  'QUALIDADE',
+];
+
 export const MIN_REWORK_REASON_LENGTH = 10;
+export const MIN_CANCEL_REASON_LENGTH = 10;
 
 export interface OrderTransitionCapabilities {
   canAdvance: boolean;
@@ -35,6 +43,42 @@ export interface OrderTransitionCapabilities {
 
 export function isTerminalOrderStatus(status: OrderStatus): boolean {
   return TERMINAL_ORDER_STATUSES.includes(status);
+}
+
+export function isProductiveOrderStatus(status: OrderStatus): boolean {
+  return PRODUCTIVE_ORDER_STATUSES.includes(status);
+}
+
+export function canDeleteOrder(
+  status: OrderStatus,
+  role: UserRole | undefined,
+): boolean {
+  return (role === 'ADMIN' || role === 'PCP') && status === 'PLANEJADA';
+}
+
+export function canCancelOrder(
+  status: OrderStatus,
+  role: UserRole | undefined,
+): boolean {
+  return (
+    (role === 'ADMIN' || role === 'PCP') && isProductiveOrderStatus(status)
+  );
+}
+
+export function canAddOrderNote(
+  status: OrderStatus,
+  role: UserRole | undefined,
+  sector: Sector | null | undefined,
+): boolean {
+  if (!role || isTerminalOrderStatus(status)) {
+    return false;
+  }
+
+  if (role === 'ADMIN' || role === 'PCP') {
+    return true;
+  }
+
+  return role === 'SUPERVISOR' && Boolean(sector) && sector === status;
 }
 
 export function getNextOrderStage(status: OrderStatus): OrderStatus | null {

@@ -10,6 +10,7 @@ import {
   getValidReworkTargets,
   getVisibleKanbanStages,
   MIN_REWORK_REASON_LENGTH,
+  OrderDetailDrawer,
   OrderKanbanBoard,
   StageBadge,
 } from '../components/domain';
@@ -84,6 +85,7 @@ export function KanbanPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [movingOrderId, setMovingOrderId] = useState<number | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
 
   // Modal de Retrocesso / Retrabalho (RN06)
   const [reworkOrder, setReworkOrder] = useState<ProductionOrder | null>(null);
@@ -670,6 +672,7 @@ export function KanbanPage() {
           userRole={currentUser?.role}
           userSector={currentUser?.sector}
           movingOrderId={movingOrderId}
+          onSelectOrder={(order) => setSelectedOrderId(order.id)}
           onAdvanceOrder={(order, nextStage) => {
             void handleAdvanceOrder(order, nextStage);
           }}
@@ -976,6 +979,18 @@ export function KanbanPage() {
           </form>
         )}
       </Modal>
+
+      <OrderDetailDrawer
+        orderId={selectedOrderId}
+        onClose={() => setSelectedOrderId(null)}
+        onOrderDeleted={() => {
+          setSelectedOrderId(null);
+          void loadOrders();
+        }}
+        onOrderChanged={() => {
+          void loadOrders();
+        }}
+      />
     </div>
   );
 }

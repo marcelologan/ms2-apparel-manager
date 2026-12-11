@@ -1,3 +1,4 @@
+import { KeyboardEvent } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { OrderStatus, ProductionOrder } from '../../types/order';
 import { Sector, UserRole } from '../../types/user';
@@ -13,6 +14,7 @@ export interface OrderKanbanBoardProps {
   userRole: UserRole | undefined;
   userSector: Sector | null | undefined;
   movingOrderId: number | null;
+  onSelectOrder?: (order: ProductionOrder) => void;
   onAdvanceOrder: (order: ProductionOrder, nextStage: OrderStatus) => void;
   onRequestQualityClosure: (order: ProductionOrder) => void;
   onRequestRework: (order: ProductionOrder) => void;
@@ -32,6 +34,7 @@ export function OrderKanbanBoard({
   userRole,
   userSector,
   movingOrderId,
+  onSelectOrder,
   onAdvanceOrder,
   onRequestQualityClosure,
   onRequestRework,
@@ -118,13 +121,35 @@ export function OrderKanbanBoard({
                   const hasActions =
                     capabilities.canAdvance || capabilities.canRework;
 
+                  const handleCardKeyDown = (
+                    event: KeyboardEvent<HTMLElement>,
+                  ) => {
+                    if (!onSelectOrder || event.target !== event.currentTarget) {
+                      return;
+                    }
+
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onSelectOrder(order);
+                    }
+                  };
+
                   return (
                     <article
                       key={order.id}
+                      tabIndex={onSelectOrder ? 0 : undefined}
+                      onClick={
+                        onSelectOrder ? () => onSelectOrder(order) : undefined
+                      }
+                      onKeyDown={onSelectOrder ? handleCardKeyDown : undefined}
                       className={`flex flex-col justify-between gap-3 rounded-lg border bg-elevated p-3.5 transition-colors ${
                         order.isOverdue
                           ? 'border-status-danger/60'
                           : 'border-subtle'
+                      } ${
+                        onSelectOrder
+                          ? 'cursor-pointer hover:border-brand/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60'
+                          : ''
                       }`}
                     >
                       <div className="space-y-2.5">
@@ -211,7 +236,10 @@ export function OrderKanbanBoard({
                       </div>
 
                       {hasActions && (
-                        <div className="flex flex-col gap-2 border-t border-subtle/70 pt-2.5">
+                        <div
+                          className="flex flex-col gap-2 border-t border-subtle/70 pt-2.5"
+                          onClick={(event) => event.stopPropagation()}
+                        >
                           {capabilities.canAdvance &&
                             capabilities.nextStage &&
                             capabilities.advanceLabel && (
@@ -221,7 +249,8 @@ export function OrderKanbanBoard({
                                 className="w-full"
                                 isLoading={isCurrentMoving}
                                 disabled={isBusy}
-                                onClick={() => {
+                                onClick={(event) => {
+                                  event.stopPropagation();
                                   if (capabilities.requiresQualityClosure) {
                                     onRequestQualityClosure(order);
                                     return;
@@ -251,7 +280,10 @@ export function OrderKanbanBoard({
                               size="sm"
                               className="w-full"
                               disabled={isBusy}
-                              onClick={() => onRequestRework(order)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onRequestRework(order);
+                              }}
                               leftIcon={
                                 <RotateCcw
                                   className="h-3.5 w-3.5"

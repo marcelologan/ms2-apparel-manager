@@ -27,3 +27,11 @@ export interface TransitionOrderStageDto {
   secondQualityQty?: number;
   lossQty?: number;
 }
+
+export interface CreateOrderNoteDto {
+  content: string;
+}
+
+export interface CancelOrderDto {
+  reason: string;
+}

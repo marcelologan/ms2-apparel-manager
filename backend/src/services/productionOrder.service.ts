@@ -1,7 +1,9 @@
 import { pool } from '../database/pool';
 import {
+  CancelOrderDto,
   CreateOrderDto,
   CreateOrderItemDto,
+  CreateOrderNoteDto,
   ListOrdersQueryDto,
   TransitionOrderStageDto,
 } from '../dtos/order.dto';
@@ -15,10 +17,14 @@ import { AppError } from '../types/AppError';
 import {
   CreatedProductionOrderResponse,
   isLinearOrderStatus,
+  isProductiveOrderStatus,
   isTerminalOrderStatus,
   LINEAR_ORDER_FLOW,
+  OrderFinancialSummary,
+  OrderNote,
   ProductionOrder,
   ProductionOrderBase,
+  ProductionOrderDetailResponse,
   ProductionOrderListItem,
 } from '../types/order';
 import { AuthenticatedUser, UserRole } from '../types/user';
@@ -27,6 +33,7 @@ const MAX_ITEM_QUANTITY = 1_000_000;
 const MAX_PLANNED_TOTAL = 4_294_967_295;
 const MAX_NOTES_LENGTH = 5000;
 const MIN_REWORK_REASON_LENGTH = 10;
+const MIN_CANCEL_REASON_LENGTH = 10;
 const MAX_REASON_LENGTH = 2000;
 
 function isDuplicateEntryError(
@@ -74,6 +81,74 @@ function projectOrderForRole(
   }
 
   return omitFinancialFields(order);
+}
+
+function buildFinancialSummary(order: ProductionOrder): OrderFinancialSummary {
+  const unitCostCents = Math.round(order.unitCost * 100);
+  const unitSalePriceCents = Math.round(order.unitSalePrice * 100);
+  const totalCostCents = order.plannedTotal * unitCostCents;
+  const totalCost = totalCostCents / 100;
+
+  if (order.approvedQty !== null && order.lossQty !== null) {
+    const estimatedRevenueCents = order.approvedQty * unitSalePriceCents;
+    const estimatedRevenue = estimatedRevenueCents / 100;
+    const estimatedProfit = (estimatedRevenueCents - totalCostCents) / 100;
+    const profitMarginPercent =
+      estimatedRevenueCents > 0
+        ? Number(
+            (
+              ((estimatedRevenueCents - totalCostCents) /
+                estimatedRevenueCents) *
+              100
+            ).toFixed(2),
+          )
+        : null;
+    const wasteCost = (order.lossQty * unitCostCents) / 100;
+    const wastePercent =
+      order.plannedTotal > 0
+        ? Number(((order.lossQty / order.plannedTotal) * 100).toFixed(2))
+        : 0;
+
+    return {
+      unitCost: order.unitCost,
+      unitSalePrice: order.unitSalePrice,
+      totalCost,
+      estimatedRevenue,
+      estimatedProfit,
+      profitMarginPercent,
+      wasteCost,
+      wastePercent,
+      isClosed: true,
+    };
+  }
+
+  return {
+    unitCost: order.unitCost,
+    unitSalePrice: order.unitSalePrice,
+    totalCost,
+    estimatedRevenue: null,
+    estimatedProfit: null,
+    profitMarginPercent: null,
+    wasteCost: null,
+    wastePercent: null,
+    isClosed: false,
+  };
+}
+
+function ensureValidOrderId(orderId: number): void {
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+    throw new AppError(
+      'ID da Ordem de Produção inválido.',
+      400,
+      'VALIDATION_ERROR',
+    );
+  }
+}
+
+function ensureAdminOrPcp(role: UserRole, actionMessage: string): void {
+  if (role !== 'ADMIN' && role !== 'PCP') {
+    throw new AppError(actionMessage, 403, 'FORBIDDEN');
+  }
 }
 
 function validateReferenceId(referenceId: number): number {
@@ -299,6 +374,61 @@ export const productionOrderService = {
     });
 
     return orders.map((order) => projectOrderForRole(order, actor.role));
+  },
+
+  async getById(
+    orderId: number,
+    actor: AuthenticatedUser,
+  ): Promise<ProductionOrderDetailResponse> {
+    ensureValidOrderId(orderId);
+
+    if (actor.role === 'SUPERVISOR' && !actor.sector) {
+      throw new AppError(
+        'Supervisor sem setor vinculado não pode consultar Ordens de Produção.',
+        403,
+        'FORBIDDEN',
+      );
+    }
+
+    const order = await productionOrderRepository.findById(orderId);
+    if (!order) {
+      throw new AppError(
+        'Ordem de Produção não encontrada.',
+        404,
+        'ORDER_NOT_FOUND',
+      );
+    }
+
+    if (actor.role === 'SUPERVISOR' && order.status !== actor.sector) {
+      throw new AppError(
+        'Supervisor só pode visualizar Ordens de Produção que estejam no seu setor.',
+        403,
+        'FORBIDDEN',
+      );
+    }
+
+    const [items, stageHistory, notes] = await Promise.all([
+      productionOrderRepository.findItemsByOrderId(orderId),
+      productionOrderRepository.findStageHistoryByOrderId(orderId),
+      productionOrderRepository.findNotesByOrderId(orderId),
+    ]);
+
+    if (actor.role === 'ADMIN') {
+      return {
+        order,
+        items,
+        stageHistory,
+        notes,
+        financialSummary: buildFinancialSummary(order),
+      };
+    }
+
+    return {
+      order: omitFinancialFields(order),
+      items,
+      stageHistory,
+      notes,
+    };
   },
 
   async create(
@@ -642,6 +772,298 @@ export const productionOrderService = {
       transactionStarted = false;
 
       return projectOrderForRole(updatedOrder, actor.role);
+    } catch (error: unknown) {
+      if (transactionStarted) {
+        try {
+          await connection.rollback();
+        } catch {
+          // Mantém o erro original como causa principal da falha
+        }
+      }
+
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async addNote(
+    orderId: number,
+    input: CreateOrderNoteDto,
+    actor: AuthenticatedUser,
+  ): Promise<OrderNote> {
+    if (!Number.isInteger(actor.id) || actor.id <= 0) {
+      throw new AppError('Usuário autenticado inválido.', 401, 'UNAUTHORIZED');
+    }
+
+    if (actor.role === 'SUPERVISOR' && !actor.sector) {
+      throw new AppError(
+        'Supervisor sem setor vinculado não pode registrar ocorrências.',
+        403,
+        'FORBIDDEN',
+      );
+    }
+
+    ensureValidOrderId(orderId);
+
+    const trimmedContent = input.content.trim();
+    if (!trimmedContent) {
+      throw new AppError(
+        'O conteúdo da ocorrência é obrigatório.',
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
+
+    if (trimmedContent.length > MAX_NOTES_LENGTH) {
+      throw new AppError(
+        `A ocorrência deve ter no máximo ${MAX_NOTES_LENGTH} caracteres.`,
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
+
+    const connection = await pool.getConnection();
+    let transactionStarted = false;
+
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+
+      const order = await productionOrderRepository.findByIdForUpdate(
+        orderId,
+        connection,
+      );
+
+      if (!order) {
+        throw new AppError(
+          'Ordem de Produção não encontrada.',
+          404,
+          'ORDER_NOT_FOUND',
+        );
+      }
+
+      if (actor.role === 'SUPERVISOR' && order.status !== actor.sector) {
+        throw new AppError(
+          'Supervisor só pode registrar ocorrências em Ordens de Produção do seu setor.',
+          403,
+          'FORBIDDEN',
+        );
+      }
+
+      if (isTerminalOrderStatus(order.status)) {
+        throw new AppError(
+          `Não é permitido registrar ocorrências em Ordens de Produção em estado terminal (${order.status}).`,
+          409,
+          'ORDER_TERMINAL_STATUS',
+        );
+      }
+
+      const noteId = await productionOrderRepository.createOrderNote(
+        {
+          orderId,
+          stageAtTime: order.status,
+          content: trimmedContent,
+          createdBy: actor.id,
+        },
+        connection,
+      );
+
+      const createdNote = await productionOrderRepository.findNoteById(
+        noteId,
+        connection,
+      );
+      if (!createdNote) {
+        throw new Error('Falha ao carregar ocorrência recém-criada.');
+      }
+
+      await connection.commit();
+      transactionStarted = false;
+
+      return createdNote;
+    } catch (error: unknown) {
+      if (transactionStarted) {
+        try {
+          await connection.rollback();
+        } catch {
+          // Mantém o erro original como causa principal da falha
+        }
+      }
+
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async cancel(
+    orderId: number,
+    input: CancelOrderDto,
+    actor: AuthenticatedUser,
+  ): Promise<ProductionOrderListItem> {
+    if (!Number.isInteger(actor.id) || actor.id <= 0) {
+      throw new AppError('Usuário autenticado inválido.', 401, 'UNAUTHORIZED');
+    }
+
+    ensureAdminOrPcp(
+      actor.role,
+      'Apenas ADMIN ou PCP podem cancelar Ordens de Produção.',
+    );
+    ensureValidOrderId(orderId);
+
+    const trimmedReason = input.reason.trim();
+    if (trimmedReason.length < MIN_CANCEL_REASON_LENGTH) {
+      throw new AppError(
+        `O motivo do cancelamento deve ter pelo menos ${MIN_CANCEL_REASON_LENGTH} caracteres.`,
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
+
+    if (trimmedReason.length > MAX_REASON_LENGTH) {
+      throw new AppError(
+        `O motivo do cancelamento deve ter no máximo ${MAX_REASON_LENGTH} caracteres.`,
+        400,
+        'VALIDATION_ERROR',
+      );
+    }
+
+    const connection = await pool.getConnection();
+    let transactionStarted = false;
+
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+
+      const order = await productionOrderRepository.findByIdForUpdate(
+        orderId,
+        connection,
+      );
+
+      if (!order) {
+        throw new AppError(
+          'Ordem de Produção não encontrada.',
+          404,
+          'ORDER_NOT_FOUND',
+        );
+      }
+
+      if (isTerminalOrderStatus(order.status)) {
+        throw new AppError(
+          `Ordens de Produção em estado terminal (${order.status}) não podem ser canceladas.`,
+          409,
+          'ORDER_TERMINAL_STATUS',
+        );
+      }
+
+      if (!isProductiveOrderStatus(order.status)) {
+        throw new AppError(
+          'OPs em estado PLANEJADA devem ser excluídas (DELETE), não canceladas.',
+          409,
+          'ORDER_CANCEL_NOT_ALLOWED',
+        );
+      }
+
+      await productionOrderRepository.cancelOrder(
+        {
+          orderId,
+          reason: trimmedReason,
+        },
+        connection,
+      );
+
+      await productionOrderRepository.createStageHistoryEntry(
+        {
+          orderId,
+          fromStatus: order.status,
+          toStatus: 'CANCELADA',
+          isRework: false,
+          reason: trimmedReason,
+          changedBy: actor.id,
+        },
+        connection,
+      );
+
+      const updatedOrder = await productionOrderRepository.findById(
+        orderId,
+        connection,
+      );
+      if (!updatedOrder) {
+        throw new Error('Falha ao carregar Ordem de Produção após cancelamento.');
+      }
+
+      await connection.commit();
+      transactionStarted = false;
+
+      return projectOrderForRole(updatedOrder, actor.role);
+    } catch (error: unknown) {
+      if (transactionStarted) {
+        try {
+          await connection.rollback();
+        } catch {
+          // Mantém o erro original como causa principal da falha
+        }
+      }
+
+      throw error;
+    } finally {
+      connection.release();
+    }
+  },
+
+  async deletePlanned(orderId: number, actor: AuthenticatedUser): Promise<void> {
+    if (!Number.isInteger(actor.id) || actor.id <= 0) {
+      throw new AppError('Usuário autenticado inválido.', 401, 'UNAUTHORIZED');
+    }
+
+    ensureAdminOrPcp(
+      actor.role,
+      'Apenas ADMIN ou PCP podem excluir Ordens de Produção.',
+    );
+    ensureValidOrderId(orderId);
+
+    const connection = await pool.getConnection();
+    let transactionStarted = false;
+
+    try {
+      await connection.beginTransaction();
+      transactionStarted = true;
+
+      const order = await productionOrderRepository.findByIdForUpdate(
+        orderId,
+        connection,
+      );
+
+      if (!order) {
+        throw new AppError(
+          'Ordem de Produção não encontrada.',
+          404,
+          'ORDER_NOT_FOUND',
+        );
+      }
+
+      if (order.status !== 'PLANEJADA') {
+        throw new AppError(
+          `Exclusão física permitida apenas para OPs em PLANEJADA. Estado atual: ${order.status}.`,
+          409,
+          'ORDER_DELETE_NOT_ALLOWED',
+        );
+      }
+
+      const deleted = await productionOrderRepository.deleteById(
+        orderId,
+        connection,
+      );
+      if (!deleted) {
+        throw new AppError(
+          'Ordem de Produção não encontrada.',
+          404,
+          'ORDER_NOT_FOUND',
+        );
+      }
+
+      await connection.commit();
+      transactionStarted = false;
     } catch (error: unknown) {
       if (transactionStarted) {
         try {

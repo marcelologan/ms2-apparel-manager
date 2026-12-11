@@ -81,3 +81,53 @@ export interface TransitionOrderStageRequest {
   secondQualityQty?: number;
   lossQty?: number;
 }
+
+export interface StageHistoryEntry {
+  id: number;
+  orderId: number;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  isRework: boolean;
+  reason: string | null;
+  changedBy: number;
+  changedByName: string;
+  createdAt: string;
+}
+
+export interface OrderNote {
+  id: number;
+  orderId: number;
+  stageAtTime: OrderStatus;
+  content: string;
+  createdBy: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface OrderFinancialSummary {
+  unitCost: number;
+  unitSalePrice: number;
+  totalCost: number;
+  estimatedRevenue: number | null;
+  estimatedProfit: number | null;
+  profitMarginPercent: number | null;
+  wasteCost: number | null;
+  wastePercent: number | null;
+  isClosed: boolean;
+}
+
+export interface ProductionOrderDetail {
+  order: ProductionOrder;
+  items: ProductionOrderItem[];
+  stageHistory: StageHistoryEntry[];
+  notes: OrderNote[];
+  financialSummary?: OrderFinancialSummary;
+}
+
+export interface CreateOrderNoteRequest {
+  content: string;
+}
+
+export interface CancelOrderRequest {
+  reason: string;
+}

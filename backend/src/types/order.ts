@@ -26,6 +26,13 @@ export const TERMINAL_ORDER_STATUSES: readonly OrderStatus[] = [
   'CANCELADA',
 ];
 
+export const PRODUCTIVE_ORDER_STATUSES: readonly OrderStatus[] = [
+  'CORTE',
+  'COSTURA',
+  'ACABAMENTO',
+  'QUALIDADE',
+];
+
 export function isOrderStatus(value: unknown): value is OrderStatus {
   return (
     typeof value === 'string' &&
@@ -41,6 +48,10 @@ export function isLinearOrderStatus(
 
 export function isTerminalOrderStatus(status: OrderStatus): boolean {
   return TERMINAL_ORDER_STATUSES.includes(status);
+}
+
+export function isProductiveOrderStatus(status: OrderStatus): boolean {
+  return PRODUCTIVE_ORDER_STATUSES.includes(status);
 }
 
 export interface ProductionOrderReferenceSummary {
@@ -66,7 +77,30 @@ export interface StageHistoryEntry {
   isRework: boolean;
   reason: string | null;
   changedBy: number;
+  changedByName: string;
   createdAt: string;
+}
+
+export interface OrderNote {
+  id: number;
+  orderId: number;
+  stageAtTime: OrderStatus;
+  content: string;
+  createdBy: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface OrderFinancialSummary {
+  unitCost: number;
+  unitSalePrice: number;
+  totalCost: number;
+  estimatedRevenue: number | null;
+  estimatedProfit: number | null;
+  profitMarginPercent: number | null;
+  wasteCost: number | null;
+  wastePercent: number | null;
+  isClosed: boolean;
 }
 
 export interface ProductionOrderBase {
@@ -106,3 +140,22 @@ export type CreatedProductionOrderResponse = (
 ) & {
   items: ProductionOrderItem[];
 };
+
+export interface ProductionOrderDetailBase {
+  order: ProductionOrderBase;
+  items: ProductionOrderItem[];
+  stageHistory: StageHistoryEntry[];
+  notes: OrderNote[];
+}
+
+export interface AdminProductionOrderDetail {
+  order: ProductionOrder;
+  items: ProductionOrderItem[];
+  stageHistory: StageHistoryEntry[];
+  notes: OrderNote[];
+  financialSummary: OrderFinancialSummary;
+}
+
+export type ProductionOrderDetailResponse =
+  | AdminProductionOrderDetail
+  | ProductionOrderDetailBase;

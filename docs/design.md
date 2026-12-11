@@ -68,7 +68,7 @@
 - **`Badge`:** Etiquetas semânticas para status da OP, perfis, setores e alertas de atraso.
 - **`Modal`:** Diálogos de confirmação e formulários focados (criação de usuário, referência, justificativa de retrabalho/cancelamento, fechamento quantitativo na Qualidade).
 - **`Drawer`:** Painel lateral deslizante com backdrop translúcido para visualização completa da OP (grade + timeline + ocorrências) sem perder o contexto do Kanban ou da Tabela.
-- **`DataTable<T>`:** Tabela tipada genérica com suporte nativo a estados `loading`, `empty` e ações por linha.
+- **`DataTable<T>`:** Tabela tipada genérica com suporte nativo a estados `loading`, `empty`, ações por linha e `onRowClick` opcional.
 - **`Toast`:** Notificações temporárias (`success`, `error`, `warning`) no canto superior direito.
 
 ### Componentes de Domínio (`src/components/domain/`)
@@ -76,6 +76,7 @@
 - **`GradeMatrixInput`:** Editor dinâmico de linhas `Cor × Tamanho × Quantidade` para emissão de OP, com validação visual de duplicidade `(cor, tamanho)` e soma automática do `plannedTotal` em `JetBrains Mono`.
 - **`OrderKanbanBoard`:** Colunas fixas por etapa com cards exibindo `orderCode`, referência, `plannedTotal`, `dueDate` (com destaque `--color-danger` se atrasada) e ações rápidas de transição.
 - **`OrderTimeline`:** Linha do tempo cronológica unificando transições de etapa (destacando retrabalhos em `--color-warning`) e ocorrências operacionais imutáveis.
+- **`OrderDetailDrawer`:** Painel lateral de detalhes da OP integrando `Drawer`, grade completa, `OrderTimeline`, formulário de nova ocorrência (`RF09`), resumo financeiro exclusivo para `ADMIN` (`RN12`) e ações de exclusão/cancelamento (`RN08`, `RN09`).
 
 ---
 

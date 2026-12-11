@@ -1,8 +1,12 @@
 import {
+  CancelOrderRequest,
+  CreateOrderNoteRequest,
   CreateOrderRequest,
   CreatedProductionOrder,
+  OrderNote,
   OrderStatus,
   ProductionOrder,
+  ProductionOrderDetail,
   TransitionOrderStageRequest,
 } from '../types/order';
 import { apiClient } from './api';
@@ -45,6 +49,17 @@ export const orderService = {
     return apiClient.get<ProductionOrder[]>(path, { token, signal });
   },
 
+  getById(
+    token: string,
+    orderId: number,
+    signal?: AbortSignal,
+  ): Promise<ProductionOrderDetail> {
+    return apiClient.get<ProductionOrderDetail>(`/orders/${orderId}`, {
+      token,
+      signal,
+    });
+  },
+
   create(
     token: string,
     payload: CreateOrderRequest,
@@ -70,5 +85,44 @@ export const orderService = {
         signal,
       },
     );
+  },
+
+  addNote(
+    token: string,
+    orderId: number,
+    payload: CreateOrderNoteRequest,
+    signal?: AbortSignal,
+  ): Promise<OrderNote> {
+    return apiClient.post<OrderNote>(`/orders/${orderId}/notes`, payload, {
+      token,
+      signal,
+    });
+  },
+
+  cancel(
+    token: string,
+    orderId: number,
+    payload: CancelOrderRequest,
+    signal?: AbortSignal,
+  ): Promise<ProductionOrder> {
+    return apiClient.post<ProductionOrder>(
+      `/orders/${orderId}/cancel`,
+      payload,
+      {
+        token,
+        signal,
+      },
+    );
+  },
+
+  remove(
+    token: string,
+    orderId: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return apiClient.delete<void>(`/orders/${orderId}`, {
+      token,
+      signal,
+    });
   },
 };

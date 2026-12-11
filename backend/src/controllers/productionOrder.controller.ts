@@ -1,7 +1,9 @@
 import { NextFunction, Request, Response } from 'express';
 import {
+  CancelOrderDto,
   CreateOrderDto,
   CreateOrderItemDto,
+  CreateOrderNoteDto,
   TransitionOrderStageDto,
 } from '../dtos/order.dto';
 import { productionOrderService } from '../services/productionOrder.service';
@@ -294,6 +296,40 @@ function parseTransitionStageBody(body: unknown): TransitionOrderStageDto {
   };
 }
 
+function parseCreateOrderNoteBody(body: unknown): CreateOrderNoteDto {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError('Payload inválido.', 400, 'VALIDATION_ERROR');
+  }
+
+  const record = body as { content?: unknown };
+  if (typeof record.content !== 'string') {
+    throw new AppError(
+      'O conteúdo da ocorrência é obrigatório.',
+      400,
+      'VALIDATION_ERROR',
+    );
+  }
+
+  return { content: record.content };
+}
+
+function parseCancelOrderBody(body: unknown): CancelOrderDto {
+  if (typeof body !== 'object' || body === null) {
+    throw new AppError('Payload inválido.', 400, 'VALIDATION_ERROR');
+  }
+
+  const record = body as { reason?: unknown };
+  if (typeof record.reason !== 'string') {
+    throw new AppError(
+      'O motivo do cancelamento é obrigatório.',
+      400,
+      'VALIDATION_ERROR',
+    );
+  }
+
+  return { reason: record.reason };
+}
+
 export const productionOrderController = {
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -316,6 +352,24 @@ export const productionOrderController = {
       );
 
       res.status(200).json(orders);
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+
+  async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(
+          'Autenticação obrigatória.',
+          401,
+          'UNAUTHORIZED',
+        );
+      }
+
+      const orderId = parseOrderId(req.params.id);
+      const detail = await productionOrderService.getById(orderId, req.user);
+      res.status(200).json(detail);
     } catch (error: unknown) {
       next(error);
     }
@@ -361,6 +415,70 @@ export const productionOrderController = {
         req.user,
       );
       res.status(200).json(updated);
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+
+  async addNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(
+          'Autenticação obrigatória.',
+          401,
+          'UNAUTHORIZED',
+        );
+      }
+
+      const orderId = parseOrderId(req.params.id);
+      const payload = parseCreateOrderNoteBody(req.body);
+      const createdNote = await productionOrderService.addNote(
+        orderId,
+        payload,
+        req.user,
+      );
+      res.status(201).json(createdNote);
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+
+  async cancel(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(
+          'Autenticação obrigatória.',
+          401,
+          'UNAUTHORIZED',
+        );
+      }
+
+      const orderId = parseOrderId(req.params.id);
+      const payload = parseCancelOrderBody(req.body);
+      const canceledOrder = await productionOrderService.cancel(
+        orderId,
+        payload,
+        req.user,
+      );
+      res.status(200).json(canceledOrder);
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
+
+  async remove(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError(
+          'Autenticação obrigatória.',
+          401,
+          'UNAUTHORIZED',
+        );
+      }
+
+      const orderId = parseOrderId(req.params.id);
+      await productionOrderService.deletePlanned(orderId, req.user);
+      res.status(204).send();
     } catch (error: unknown) {
       next(error);
     }

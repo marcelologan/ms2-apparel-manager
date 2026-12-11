@@ -4,6 +4,7 @@ import {
   createEmptyGradeRow,
   GradeMatrixInput,
   GradeMatrixRow,
+  OrderDetailDrawer,
   StageBadge,
   toCreateOrderItems,
   validateGradeMatrix,
@@ -108,6 +109,7 @@ export function OrdersTablePage() {
   const [overdueFilter, setOverdueFilter] = useState<OverdueFilter>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [activeReferences, setActiveReferences] = useState<ProductReference[]>(
@@ -612,6 +614,7 @@ export function OrdersTablePage() {
         columns={columns}
         data={orders}
         rowKey={(row) => row.id}
+        onRowClick={(row) => setSelectedOrderId(row.id)}
         isLoading={isLoading}
         error={errorMessage}
         onRetry={() => {
@@ -784,6 +787,18 @@ export function OrdersTablePage() {
           </form>
         </Modal>
       )}
+
+      <OrderDetailDrawer
+        orderId={selectedOrderId}
+        onClose={() => setSelectedOrderId(null)}
+        onOrderDeleted={() => {
+          setSelectedOrderId(null);
+          void loadOrders();
+        }}
+        onOrderChanged={() => {
+          void loadOrders();
+        }}
+      />
     </div>
   );
 }
