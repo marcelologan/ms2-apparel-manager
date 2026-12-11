@@ -539,35 +539,10 @@ export function DashboardPage() {
     sectorMetrics: DashboardSectorOperationalMetrics,
   ) => {
     const sectorLabel = SECTOR_LABELS[sectorMetrics.sector];
-
-    if (
-      sectorMetrics.queueOrdersCount === 0 &&
-      sectorMetrics.reworkCount === 0
-    ) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-subtle bg-surface px-6 py-14 text-center">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-elevated text-ink-secondary">
-            <Package className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <div className="max-w-md space-y-1">
-            <p className="text-sm font-semibold text-ink-primary">
-              Fila do setor {sectorLabel} vazia
-            </p>
-            <p className="text-xs text-ink-secondary">
-              Não há Ordens de Produção alocadas nem retrabalhos registrados para o setor {sectorLabel} no momento.
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/kanban')}
-            leftIcon={<Kanban className="h-4 w-4" aria-hidden="true" />}
-          >
-            Abrir Kanban do Setor
-          </Button>
-        </div>
-      );
-    }
+    const qualityMetrics =
+      sectorMetrics.sector === 'QUALIDADE'
+        ? sectorMetrics.qualityMetrics
+        : undefined;
 
     return (
       <div className="space-y-6">
@@ -664,6 +639,79 @@ export function DashboardPage() {
           </div>
         </section>
 
+        {qualityMetrics !== undefined && (
+          <section
+            aria-label="Qualidade nos fechamentos do setor"
+            className="space-y-4 rounded-xl border border-subtle bg-surface p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-ink-primary">
+                  Qualidade nos Fechamentos
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  Consolidado das inspeções concluídas na transição Qualidade → Expedição (RN07).
+                </p>
+              </div>
+
+              <Badge variant="neutral" mono>
+                {formatInteger(qualityMetrics.closedOrdersCount)} OP(s) ·{' '}
+                {formatInteger(qualityMetrics.closedPlannedPieces)} pçs
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-status-success/35 bg-status-success/10 p-3.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-ink-secondary">
+                    1ª Qualidade (Aprovadas)
+                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-status-success">
+                    {formatPercent(qualityMetrics.firstQualityRatePct)}
+                  </span>
+                </div>
+                <p className="mt-1.5 font-mono text-xs tabular-nums text-ink-secondary">
+                  {formatInteger(qualityMetrics.approvedQty)} pçs
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-status-warning/35 bg-status-warning/10 p-3.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-ink-secondary">
+                    2ª Qualidade
+                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-status-warning">
+                    {formatPercent(qualityMetrics.secondQualityRatePct)}
+                  </span>
+                </div>
+                <p className="mt-1.5 font-mono text-xs tabular-nums text-ink-secondary">
+                  {formatInteger(qualityMetrics.secondQualityQty)} pçs
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-status-danger/35 bg-status-danger/10 p-3.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs text-ink-secondary">
+                    Perda Definitiva
+                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums text-status-danger">
+                    {formatPercent(qualityMetrics.lossRatePct)}
+                  </span>
+                </div>
+                <p className="mt-1.5 font-mono text-xs tabular-nums text-ink-secondary">
+                  {formatInteger(qualityMetrics.lossQty)} pçs
+                </p>
+              </div>
+            </div>
+
+            {qualityMetrics.closedOrdersCount === 0 && (
+              <p className="text-xs text-ink-secondary">
+                Nenhuma OP concluída pela Qualidade até o momento.
+              </p>
+            )}
+          </section>
+        )}
+
         <section
           aria-label="Detalhamento de retrabalhos e atalhos do setor"
           className="grid grid-cols-1 gap-6 lg:grid-cols-3"
@@ -711,6 +759,25 @@ export function DashboardPage() {
               <p className="mt-1 text-xs text-ink-secondary">
                 Acesse diretamente a fila de OPs alocadas em {sectorLabel}.
               </p>
+
+              {sectorMetrics.queueOrdersCount === 0 && (
+                <div
+                  role="status"
+                  className="mt-4 flex items-start gap-2.5 rounded-lg border border-subtle bg-elevated/60 p-3"
+                >
+                  <div className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface text-ink-secondary">
+                    <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-ink-primary">
+                      Fila do setor {sectorLabel} vazia
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-ink-secondary">
+                      Não há OPs aguardando movimentação neste setor no momento.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex flex-col gap-2.5">

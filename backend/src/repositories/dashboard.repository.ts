@@ -325,4 +325,49 @@ export const dashboardRepository = {
       reworkToSectorCount: toSafeInteger(row.rework_to_sector_count),
     };
   },
+
+  async getSectorQualityTotals(
+    sector: Sector,
+  ): Promise<GlobalQualityTotalsRecord> {
+    const [rows] = await pool.query<GlobalQualityTotalsRow[]>(
+      `SELECT
+         COUNT(*) AS closed_orders_count,
+         COALESCE(SUM(po.planned_total), 0) AS closed_planned_pieces,
+         COALESCE(SUM(po.approved_qty), 0) AS approved_qty,
+         COALESCE(SUM(po.second_quality_qty), 0) AS second_quality_qty,
+         COALESCE(SUM(po.loss_qty), 0) AS loss_qty
+       FROM production_orders po
+       WHERE po.status = 'EXPEDICAO'
+         AND po.approved_qty IS NOT NULL
+         AND po.second_quality_qty IS NOT NULL
+         AND po.loss_qty IS NOT NULL
+         AND EXISTS (
+           SELECT 1
+           FROM production_order_stage_history h
+           WHERE h.order_id = po.id
+             AND h.from_status = ?
+             AND h.to_status = 'EXPEDICAO'
+         )`,
+      [sector],
+    );
+
+    const row = rows[0];
+    if (!row) {
+      return {
+        closedOrdersCount: 0,
+        closedPlannedPieces: 0,
+        approvedQty: 0,
+        secondQualityQty: 0,
+        lossQty: 0,
+      };
+    }
+
+    return {
+      closedOrdersCount: toSafeInteger(row.closed_orders_count),
+      closedPlannedPieces: toSafeInteger(row.closed_planned_pieces),
+      approvedQty: toSafeInteger(row.approved_qty),
+      secondQualityQty: toSafeInteger(row.second_quality_qty),
+      lossQty: toSafeInteger(row.loss_qty),
+    };
+  },
 };

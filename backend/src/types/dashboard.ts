@@ -51,6 +51,7 @@ export interface DashboardSectorOperationalMetrics {
   reworkCount: number;
   reworkFromSectorCount: number;
   reworkToSectorCount: number;
+  qualityMetrics?: DashboardQualityMetrics;
 }
 
 export interface AdminDashboardMetricsResponse {

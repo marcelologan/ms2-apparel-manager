@@ -167,10 +167,14 @@ export const dashboardService = {
         );
       }
 
-      const [orderSummary, reworkSummary] = await Promise.all([
-        dashboardRepository.getSectorOrderSummary(actor.sector),
-        dashboardRepository.getSectorReworkSummary(actor.sector),
-      ]);
+      const [orderSummary, reworkSummary, sectorQualityTotals] =
+        await Promise.all([
+          dashboardRepository.getSectorOrderSummary(actor.sector),
+          dashboardRepository.getSectorReworkSummary(actor.sector),
+          actor.sector === 'QUALIDADE'
+            ? dashboardRepository.getSectorQualityTotals(actor.sector)
+            : Promise.resolve(null),
+        ]);
 
       return {
         scope: 'SECTOR',
@@ -184,6 +188,9 @@ export const dashboardService = {
           reworkCount: reworkSummary.reworkCount,
           reworkFromSectorCount: reworkSummary.reworkFromSectorCount,
           reworkToSectorCount: reworkSummary.reworkToSectorCount,
+          ...(sectorQualityTotals !== null
+            ? { qualityMetrics: buildQualityMetrics(sectorQualityTotals) }
+            : {}),
         },
       };
     }
