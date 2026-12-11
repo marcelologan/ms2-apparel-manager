@@ -2,8 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { KanbanPage } from './pages/KanbanPage';
 import { LoginPage } from './pages/LoginPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
+import { OrdersTablePage } from './pages/OrdersTablePage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { UsersPage } from './pages/UsersPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
@@ -28,24 +30,8 @@ export function App() {
                     />
                   }
                 />
-                <Route
-                  path="/kanban"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Kanban de Produção"
-                      description="Acompanhamento visual de Ordens de Produção por etapa."
-                    />
-                  }
-                />
-                <Route
-                  path="/orders"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Ordens de Produção"
-                      description="Listagem tabular, filtros e gerenciamento de OPs."
-                    />
-                  }
-                />
+                <Route path="/kanban" element={<KanbanPage />} />
+                <Route path="/orders" element={<OrdersTablePage />} />
 
                 <Route
                   element={<RoleRoute allowedRoles={['ADMIN', 'PCP']} />}

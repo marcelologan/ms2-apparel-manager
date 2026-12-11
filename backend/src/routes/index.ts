@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authRoutes } from './auth.routes';
 import { healthRoutes } from './health.routes';
+import { ordersRoutes } from './orders.routes';
 import { referencesRoutes } from './references.routes';
 import { usersRoutes } from './users.routes';
 
@@ -10,5 +11,6 @@ routes.use(healthRoutes);
 routes.use(authRoutes);
 routes.use(usersRoutes);
 routes.use(referencesRoutes);
+routes.use(ordersRoutes);
 
 export { routes };

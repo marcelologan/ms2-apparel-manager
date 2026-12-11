@@ -24,7 +24,9 @@
 │       └── routes/
 └── frontend/
     └── src/
-        ├── components/ui/
+        ├── components/
+        │   ├── domain/
+        │   └── ui/
         ├── contexts/
         ├── pages/
         ├── services/
@@ -115,10 +117,10 @@ stateDiagram-v2
 ### Ordens de Produção (`RF04`–`RF10`, `RN02`–`RN12`)
 | Método | Rota | Perfis | Comportamento / Regras | HTTP |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/orders` | Todos | Lista OPs com filtros `?status=&referenceId=&overdue=true&search=`. Para `SUPERVISOR`, aplica filtro forçado no backend para o próprio `sector` (`RN02`). Omite campos financeiros para `PCP` e `SUPERVISOR` (`RN12`). | `200`, `401` |
+| `GET` | `/api/orders` | Todos | Lista OPs com filtros `?status=&referenceId=&overdue=true\|false&search=`. Para `SUPERVISOR`, aplica filtro forçado no backend para o próprio `sector` (`RN02`). Omite `unitCost` e `unitSalePrice` para `PCP` e `SUPERVISOR` (`RN12`). | `200`, `401` |
 | `GET` | `/api/orders/:id` | Todos | Retorna OP + grade (`items`) + histórico (`stageHistory`) + ocorrências (`notes`) (`RF06`). Inclui `financialSummary` **exclusivamente** para `ADMIN` (`RN12`). | `200`, `401`, `403`, `404` |
-| `POST` | `/api/orders` | `ADMIN`, `PCP` | **Transacional (`RNF03`):** valida referência ativa (`RN04`), grade não vazia e sem duplicidade `(color, size)` (`RN03`), copia `cost_price`/`sale_price` como snapshot (`RN11`), calcula `plannedTotal`, grava OP + itens + histórico inicial. | `201`, `400`, `403`, `404`, `409` |
-| `PATCH` | `/api/orders/:id/stage` | Todos | **Transacional (`RNF03`):** movimenta etapa. Valida `RN02` (setor do supervisor), `RN05` (ordem linear e liberação de `PLANEJADA` só por `ADMIN`/`PCP`), `RN06` (retrocesso com `reason` ≥ 10 chars), `RN07` (fechamento `QUALIDADE → EXPEDICAO`) e `RN08` (bloqueio terminal). | `200`, `400`, `403`, `404`, `409` |
+| `POST` | `/api/orders` | `ADMIN`, `PCP` | **Transacional (`RNF03`):** valida referência ativa (`RN04`), grade não vazia com `quantity > 0` e sem duplicidade `(color, size)` (`RN03`), gera `orderCode` (`OP-YYYY-NNN`), copia `cost_price`/`sale_price` como snapshot (`RN11`), calcula `plannedTotal`, grava OP + itens + histórico inicial e retorna a OP criada com `items` (omitindo campos financeiros para `PCP`, `RN12`). | `201`, `400`, `403`, `404`, `409` |
+| `PATCH` | `/api/orders/:id/stage` | Todos | **Transacional (`RNF03`):** movimenta etapa via `{ targetStatus, reason?, approvedQty?, secondQualityQty?, lossQty? }`. Valida `RN02` (setor do supervisor), `RN05` (ordem linear e liberação de `PLANEJADA` só por `ADMIN`/`PCP`), `RN06` (retrocesso apenas entre etapas produtivas com `reason` ≥ 10 chars e `is_rework = TRUE`), `RN07` (fechamento `QUALIDADE → EXPEDICAO` com `completed_at`), `RN08` (bloqueio terminal `409`) e rejeita `CANCELADA` (`400`). Retorna OP atualizada respeitando `RN12`. | `200`, `400`, `403`, `404`, `409` |
 | `POST` | `/api/orders/:id/cancel` | `ADMIN`, `PCP` | **Transacional (`RNF03`):** cancela OP em produção (`CORTE` a `QUALIDADE`) exigindo `reason` ≥ 10 chars (`RN09`). Bloqueia em `PLANEJADA`, `EXPEDICAO` ou `CANCELADA` (`409`). | `200`, `400`, `403`, `404`, `409` |
 | `DELETE` | `/api/orders/:id` | `ADMIN`, `PCP` | *Hard delete* permitido **apenas** se `status === 'PLANEJADA'` (`RN09`). Qualquer outro status retorna `409 Conflict`. | `204`, `403`, `404`, `409` |
 | `POST` | `/api/orders/:id/notes` | Todos | Registra ocorrência imutável (`RF09`, `RN10`). Bloqueia em OPs terminais (`RN08`) e valida escopo do `SUPERVISOR` (`RN02`). | `201`, `400`, `403`, `404`, `409` |

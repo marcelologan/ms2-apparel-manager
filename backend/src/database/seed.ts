@@ -21,6 +21,7 @@ async function ensureDatabaseExists(): Promise<void> {
     port: env.db.port,
     user: env.db.user,
     password: env.db.password,
+    allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval,
   });
 
   try {

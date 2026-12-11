@@ -13,6 +13,23 @@ function parsePort(value: string | undefined, fallback: number): number {
   return parsed;
 }
 
+function parseBoolean(
+  value: string | undefined,
+  fallback: boolean,
+): boolean {
+  if (value === 'true') {
+    return true;
+  }
+
+  if (value === 'false') {
+    return false;
+  }
+
+  return fallback;
+}
+
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+
 export interface EnvConfig {
   readonly nodeEnv: string;
   readonly port: number;
@@ -30,11 +47,12 @@ export interface EnvConfig {
     readonly user: string;
     readonly password: string;
     readonly database: string;
+    readonly allowPublicKeyRetrieval: boolean;
   };
 }
 
 export const env: EnvConfig = {
-  nodeEnv: process.env.NODE_ENV ?? 'development',
+  nodeEnv,
   port: parsePort(process.env.PORT, 3333),
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   jwtSecret: process.env.JWT_SECRET ?? 'change-me-in-production',
@@ -50,5 +68,9 @@ export const env: EnvConfig = {
     user: process.env.DB_USER ?? 'root',
     password: process.env.DB_PASSWORD ?? '',
     database: process.env.DB_NAME ?? 'ms2_apparel_manager',
+    allowPublicKeyRetrieval: parseBoolean(
+      process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL,
+      nodeEnv !== 'production',
+    ),
   },
 };
