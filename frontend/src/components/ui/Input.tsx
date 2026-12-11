@@ -5,6 +5,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   helperText?: string;
   mono?: boolean;
+  wrapperClassName?: string;
 }
 
 export function Input({
@@ -12,6 +13,7 @@ export function Input({
   error,
   helperText,
   mono = false,
+  wrapperClassName = '',
   id,
   className = '',
   required,
@@ -23,11 +25,11 @@ export function Input({
   const helperId = `${inputId}-helper`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`grid content-start gap-1.5 ${wrapperClassName}`}>
       {label && (
         <label
           htmlFor={inputId}
-          className="text-xs font-medium tracking-wide text-ink-secondary"
+          className="self-end text-xs font-medium tracking-wide text-ink-secondary"
         >
           {label}
           {required && (

@@ -835,13 +835,14 @@ export function KanbanPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-3 sm:gap-y-1.5">
               <Input
                 label="1ª Qualidade (Aprovadas)"
                 type="number"
                 min={0}
                 step={1}
                 mono
+                wrapperClassName="sm:row-span-3 sm:grid-rows-subgrid"
                 placeholder="0"
                 value={approvedQtyInput}
                 onChange={(event) => {
@@ -863,6 +864,7 @@ export function KanbanPage() {
                 min={0}
                 step={1}
                 mono
+                wrapperClassName="sm:row-span-3 sm:grid-rows-subgrid"
                 value={secondQualityQtyInput}
                 onChange={(event) => {
                   setSecondQualityQtyInput(event.target.value);
@@ -883,6 +885,7 @@ export function KanbanPage() {
                 min={0}
                 step={1}
                 mono
+                wrapperClassName="sm:row-span-3 sm:grid-rows-subgrid"
                 value={lossQtyInput}
                 onChange={(event) => {
                   setLossQtyInput(event.target.value);
