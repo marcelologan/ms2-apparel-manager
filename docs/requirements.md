@@ -1,4 +1,4 @@
-# Especificação de Requisitos — SMS² Apparel Manager
+# Especificação de Requisitos — MS² Apparel Manager
 
 ## 1. Visão Geral e Fronteiras de Escopo
 
