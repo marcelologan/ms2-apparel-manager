@@ -4,6 +4,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { LoginPage } from './pages/LoginPage';
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage';
+import { ReferencesPage } from './pages/ReferencesPage';
 import { UsersPage } from './pages/UsersPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { RoleRoute } from './routes/RoleRoute';
@@ -49,15 +50,7 @@ export function App() {
                 <Route
                   element={<RoleRoute allowedRoles={['ADMIN', 'PCP']} />}
                 >
-                  <Route
-                    path="/references"
-                    element={
-                      <ModulePlaceholderPage
-                        title="Referências / Modelos"
-                        description="Catálogo de modelos de vestuário e custos."
-                      />
-                    }
-                  />
+                  <Route path="/references" element={<ReferencesPage />} />
                 </Route>
 
                 <Route element={<RoleRoute allowedRoles={['ADMIN']} />}>

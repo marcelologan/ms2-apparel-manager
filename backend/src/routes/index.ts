@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authRoutes } from './auth.routes';
 import { healthRoutes } from './health.routes';
+import { referencesRoutes } from './references.routes';
 import { usersRoutes } from './users.routes';
 
 const routes = Router();
@@ -8,5 +9,6 @@ const routes = Router();
 routes.use(healthRoutes);
 routes.use(authRoutes);
 routes.use(usersRoutes);
+routes.use(referencesRoutes);
 
 export { routes };

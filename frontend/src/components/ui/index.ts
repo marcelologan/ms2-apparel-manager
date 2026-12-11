@@ -10,5 +10,7 @@ export { Modal } from './Modal';
 export type { ModalProps } from './Modal';
 export { Select } from './Select';
 export type { SelectOption, SelectProps } from './Select';
+export { Textarea } from './Textarea';
+export type { TextareaProps } from './Textarea';
 export { Toast, ToastContainer } from './Toast';
 export type { ToastContainerProps, ToastProps } from './Toast';
